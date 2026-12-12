@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - ci-fat32-test
   pull_request:
 
 jobs:
@@ -113,6 +114,32 @@ jobs:
           meson.exe test --verbose
         env:
           WAIT_TIME_FACTOR_TEST: 10
+
+      - name: Test on FAT32 and exFAT
+        if: always()
+        shell: pwsh
+        run: |
+          $script = foreach ($d in @(@('fat32','R'), @('exfat','S'))) {
+            "create vdisk file=$env:RUNNER_TEMP\$($d[0]).vhdx maximum=8192 type=expandable"
+            "select vdisk file=$env:RUNNER_TEMP\$($d[0]).vhdx"
+            "attach vdisk"
+            "create partition primary"
+            "format fs=$($d[0]) quick"
+            "assign letter=$($d[1])"
+          }
+          $script | Set-Content -Encoding ascii dp.txt
+          diskpart /s dp.txt
+          Get-Volume -DriveLetter R,S | Format-Table DriveLetter,FileSystem,SizeRemaining,Size
+          fsutil file createnew R:\big.bin 4294967296
+          fsutil file createnew R:\max.bin 4294967295
+          Remove-Item R:\*.bin
+          $env:FAT32_DIR = 'R:\'
+          $env:EXFAT_DIR = 'S:\'
+          $exe = (Get-ChildItem build -Recurse -Filter pathTools.exe | Select-Object -First 1).FullName
+          & $exe --gtest_filter=*canStoreLargeFiles*
+          $code = $LASTEXITCODE
+          Get-ChildItem -Force R:\,S:\
+          exit $code
 
   Linux:
     strategy:

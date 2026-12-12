@@ -218,6 +218,15 @@ TEST(pathTools, canStoreLargeFiles)
   EXPECT_FALSE(kiwix::canStoreLargeFiles(dir));
 }
 
+TEST(pathTools, canStoreLargeFilesRealVolumes)
+{
+  const char* fat32 = getenv("FAT32_DIR");
+  const char* exfat = getenv("EXFAT_DIR");
+  if (!fat32 || !exfat) GTEST_SKIP();
+  EXPECT_FALSE(kiwix::canStoreLargeFiles(fat32));
+  EXPECT_TRUE(kiwix::canStoreLargeFiles(exfat));
+}
+
 TEST(pathTools, goUp)
 {
   ASSERT_EQ(kiwix::computeAbsolutePath(A3("a","b","c"), ".."),
