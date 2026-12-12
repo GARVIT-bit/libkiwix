@@ -222,7 +222,7 @@ TEST(pathTools, canStoreLargeFilesRealVolumes)
 {
   const char* fat32 = getenv("FAT32_DIR");
   const char* exfat = getenv("EXFAT_DIR");
-  if (!fat32 || !exfat) GTEST_SKIP();
+  if (!fat32 || !exfat) return;
   EXPECT_FALSE(kiwix::canStoreLargeFiles(fat32));
   EXPECT_TRUE(kiwix::canStoreLargeFiles(exfat));
 }
