@@ -10,6 +10,11 @@ adb shell mount | grep -E "vfat|/storage|/data "
 adb push probe-x86_64 probe-i686 /data/local/tmp/
 adb shell chmod 755 /data/local/tmp/probe-x86_64 /data/local/tmp/probe-i686
 adb shell mkdir -p /storage/$SD/Download /data/local/tmp/work
+for i in $(seq 60); do
+  w=$(adb shell "touch /storage/$SD/Download/w && rm /storage/$SD/Download/w && echo WRITABLE" 2>&1 | tr -d '\r')
+  echo "card check $i: $w"
+  [ "$w" = WRITABLE ] && break; sleep 2
+done
 rc=0
 PROBES="probe-x86_64 probe-i686"
 adb shell getprop ro.product.cpu.abilist | grep -q ',x86' || { PROBES=probe-x86_64; echo "64-bit only image"; }
