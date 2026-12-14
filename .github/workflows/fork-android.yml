@@ -1,0 +1,61 @@
+name: TEMPORARY Android FAT32 test
+on:
+  push:
+    branches: [ci-android-test]
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build probe
+        run: |
+          g++ -std=c++17 -D_FILE_OFFSET_BITS=64 -ffunction-sections -fdata-sections -Iinclude -Isrc -Ici-android/include ci-android/probe.cpp src/tools/pathTools.cpp -Wl,--gc-sections -o probe
+      - name: FAT32, exFAT and undeletable directory
+        run: |
+          uname -r
+          sudo apt-get install -y -q exfatprogs dosfstools linux-modules-extra-$(uname -r) >/dev/null || true
+          rc=0
+          for fs in vfat exfat; do
+            truncate -s 6G $fs.img
+            mkfs.$fs $fs.img >/dev/null
+            mkdir $fs
+            if sudo mount -o loop,uid=$(id -u) -t $fs $fs.img $fs; then
+              ./probe $fs $([ $fs = vfat ] && echo false || echo true) || rc=1
+              ls -lA $fs
+            else echo "NOT TESTED: cannot mount $fs"; fi
+          done
+          # Files can be created but not deleted in an append-only directory.
+          mkdir undeletable; sudo chattr +a undeletable
+          ./probe undeletable undeletable || rc=1
+          ls -lsA undeletable
+          sudo chattr -a undeletable
+          exit $rc
+  android:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [24, 29, 30, 34]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build probe with the NDK
+        run: |
+          NDK=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}
+          BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+          for a in x86_64 i686; do
+            $BIN/clang++ --target=$a-linux-android24 -std=c++17 -Wall -Werror -D_FILE_OFFSET_BITS=64 -ffunction-sections -fdata-sections -static-libstdc++ -Iinclude -Isrc -Ici-android/include ci-android/probe.cpp src/tools/pathTools.cpp -Wl,--gc-sections -o probe-$a
+          done
+          file probe-*
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on emulator with a 6 GB SD card
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          sdcard-path-or-size: 6000M
+          disk-size: 6G
+          script: bash ci-android/run.sh

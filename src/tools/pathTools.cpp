@@ -350,8 +350,11 @@ bool kiwix::canStoreLargeFiles(const std::string& dirPath)
   if (fd == -1) {
     return false;
   }
-  // Unlinked while still open, so that it can't be left behind.
-  unlink(path.c_str());
+  // Unlinked while still open, so that a large file can't be left behind.
+  if (unlink(path.c_str()) != 0) {
+    close(fd);
+    return false;
+  }
 
   // The size limit is checked before the free space, so ENOSPC means that
   // the size itself is supported.
