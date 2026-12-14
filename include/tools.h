@@ -198,8 +198,8 @@ bool fileReadable(const std::string& path);
  * file to 4 GiB without writing its content.
  *
  * @param dirPath The path (utf8 encoded) of an existing directory.
- * @return false if such files are not supported or if no file can be created and
- *         deleted in the directory, true otherwise. A lack of free space gives true,
+ * @return false if such files are not supported or if no file can be created
+ *         in the directory, true otherwise. A lack of free space gives true,
  *         except on Windows where it can't be told apart from a size limit.
  */
 bool canStoreLargeFiles(const std::string& dirPath);

@@ -350,15 +350,16 @@ bool kiwix::canStoreLargeFiles(const std::string& dirPath)
   if (fd == -1) {
     return false;
   }
-  // Unlinked while still open, so that a large file can't be left behind.
-  if (unlink(path.c_str()) != 0) {
-    close(fd);
-    return false;
-  }
 
   // The size limit is checked before the free space, so ENOSPC means that
   // the size itself is supported.
-  const bool supported = ftruncate(fd, off_t(1) << 32) == 0 || errno == ENOSPC;
+  bool supported = ftruncate(fd, off_t(1) << 32) == 0 || errno == ENOSPC;
+
+  // Not unlinked earlier, as Android's shared storage can't extend an unlinked
+  // file. If it can't be unlinked, at least don't leave a large file behind.
+  if (unlink(path.c_str()) != 0) {
+    supported = ftruncate(fd, 0) == 0 && supported;
+  }
   close(fd);
   return supported;
 #endif

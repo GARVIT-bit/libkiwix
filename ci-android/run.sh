@@ -11,15 +11,17 @@ adb push probe-x86_64 probe-i686 /data/local/tmp/
 adb shell chmod 755 /data/local/tmp/probe-x86_64 /data/local/tmp/probe-i686
 adb shell mkdir -p /storage/$SD/Download /data/local/tmp/work
 rc=0
-for p in probe-x86_64 probe-i686; do
+PROBES="probe-x86_64 probe-i686"
+adb shell getprop ro.product.cpu.abilist | grep -q ',x86' || { PROBES=probe-x86_64; echo "64-bit only image"; }
+for p in $PROBES; do
   # run <dir> <expected>; the exit code is echoed as old adb versions lose it
   run() {
     out=$(adb shell "/data/local/tmp/$p $1 $2" 2>&1 | tr -d '\r'); echo "$out"
-    case "$out" in PASS*) ;; *) rc=1;; esac
+    case "$out" in *"PASS "*) ;; *) rc=1;; esac
   }
   run /storage/$SD/Download false
   run /sdcard/Download true
   run /data/local/tmp/work true
 done
-echo "--- left on the card"; adb shell ls -lA /storage/$SD/Download
+for d in /storage/$SD/Download /sdcard/Download /data/local/tmp/work; do echo "--- left in $d"; adb shell ls -lA $d; done
 exit $rc
