@@ -13,7 +13,7 @@ jobs:
       - name: FAT32, exFAT and undeletable directory
         run: |
           uname -r
-          sudo apt-get install -y -q exfatprogs >/dev/null
+          sudo apt-get install -y -q exfatprogs python3-fusepy >/dev/null
           rc=0
           for fs in vfat exfat; do
             truncate -s 6G $fs.img
@@ -29,6 +29,18 @@ jobs:
           ./probe undeletable undeletable || rc=1
           ls -lsA undeletable
           sudo chattr -a undeletable
+          # A disk that takes 3 s to resize: the answer must come after about 200 ms.
+          mkdir slow-backing slow
+          python3 ci-android/slowfs.py slow-backing slow &
+          for i in $(seq 20); do mountpoint -q slow && break; sleep 0.5; done
+          start=$(date +%s%N)
+          ./probe slow true || rc=1
+          echo "probe took $(( ($(date +%s%N) - start) / 1000000 )) ms (its own test file alone takes 3 s)"
+          echo "right after:"; ls -lA slow-backing
+          sleep 5
+          echo "5 s later:"; ls -lA slow-backing
+          [ -z "$(ls -A slow-backing)" ] || { echo "FAIL: file left behind"; rc=1; }
+          fusermount -u slow
           exit $rc
   android:
     runs-on: ubuntu-24.04
