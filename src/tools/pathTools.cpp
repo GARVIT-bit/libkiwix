@@ -377,8 +377,14 @@ bool kiwix::canStoreLargeFiles(const std::string& dirPath)
   std::packaged_task<bool()> task(extend);
   auto supported = task.get_future();
   std::thread(std::move(task)).detach();
-  return supported.wait_for(std::chrono::milliseconds(200)) != std::future_status::ready
-         || supported.get();
+  if (supported.wait_for(std::chrono::milliseconds(200)) == std::future_status::ready) {
+    return supported.get();
+  }
+#ifndef _WIN32
+  // Removed now, as the process may exit before the end of the extension.
+  unlink(path.c_str());
+#endif
+  return true;
 }
 
 std::string makeTmpDirectory()
