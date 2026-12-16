@@ -40,6 +40,7 @@ jobs:
           ./probe slow true || rc=1
           echo "probe took $(( ($(date +%s%N) - start) / 1000000 )) ms (its own test file alone takes 3 s)"
           echo "right after:"; ls -lA slow-backing
+          [ -z "$(ls -A slow-backing)" ] || { echo "FAIL: file still there right after"; rc=1; }
           sleep 5
           echo "5 s later:"; ls -lA slow-backing
           [ -z "$(ls -A slow-backing)" ] || { echo "FAIL: file left behind"; rc=1; }
